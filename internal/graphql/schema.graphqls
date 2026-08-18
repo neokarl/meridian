@@ -1,0 +1,25 @@
+extend schema
+  @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
+
+"""Contract-declared RBAC: the field requires the caller's verified identity to
+carry `role`. Enforced by the subgraph, visible in the SDL (the service's
+GraphQL contract)."""
+directive @requiresRole(role: String!) on FIELD_DEFINITION
+
+"""A platform user. A federated entity: other subgraphs reference User by id
+and this subgraph resolves the rest of its fields."""
+type User @key(fields: "id") {
+  id: ID!
+  username: String!
+  displayName: String!
+  email: String
+  roles: [String!]!
+  tenantId: String!
+}
+
+type Query {
+  "The currently authenticated user (from the request's verified identity)."
+  me: User
+  "Look up any user by id — admin only (RBAC declared in the contract)."
+  user(id: ID!): User @requiresRole(role: "platform-admin")
+}

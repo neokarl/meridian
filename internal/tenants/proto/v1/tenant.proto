@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package platform.tenant.v1;
+
+option go_package = "platform/clients/tenant/v1;tenantv1";
+
+// TenantService is the built-in tenant directory, exposed over gRPC for
+// service-to-service lookups and admin.
+service TenantService {
+  rpc GetTenant(GetTenantRequest) returns (GetTenantResponse);
+  rpc GetTenantBySlug(GetTenantBySlugRequest) returns (GetTenantResponse);
+  rpc ListTenants(ListTenantsRequest) returns (ListTenantsResponse);
+  rpc CreateTenant(CreateTenantRequest) returns (GetTenantResponse);
+}
+
+message Tenant {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+  string status = 4; // active | suspended
+}
+
+message GetTenantRequest {
+  string id = 1;
+}
+
+message GetTenantBySlugRequest {
+  string slug = 1;
+}
+
+message GetTenantResponse {
+  Tenant tenant = 1;
+}
+
+message ListTenantsRequest {}
+
+message ListTenantsResponse {
+  repeated Tenant tenants = 1;
+}
+
+message CreateTenantRequest {
+  string name = 1;
+  string slug = 2;
+}

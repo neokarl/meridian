@@ -1,0 +1,16 @@
+version: v2
+# Generate from the repo root:
+#   go run github.com/bufbuild/buf/cmd/buf generate
+# Proto SOURCE lives with each service impl under internal/<svc>/proto/v1, but
+# the generated client is the service's PUBLIC contract, emitted into its own
+# module at clients/<svc>/v1. `module=platform` strips the platform/ prefix
+# from each go_package, so platform/clients/user/v1 lands at ./clients/user/v1.
+plugins:
+  - remote: buf.build/protocolbuffers/go
+    out: .
+    opt:
+      - module=platform
+  - remote: buf.build/grpc/go
+    out: .
+    opt:
+      - module=platform

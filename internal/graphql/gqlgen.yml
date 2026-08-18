@@ -1,0 +1,25 @@
+schema:
+  - schema.graphqls
+
+exec:
+  filename: generated.go
+  package: graphql
+
+model:
+  filename: models_gen.go
+  package: graphql
+
+resolver:
+  layout: follow-schema
+  dir: .
+  package: graphql
+  filename_template: "{name}.resolvers.go"
+
+# Apollo Federation v2: emits _service{sdl}, @key handling, and entity resolvers
+# (FindUserByID) so the router can resolve a User referenced by another subgraph.
+federation:
+  filename: federation.go
+  package: graphql
+  version: 2
+
+omit_slice_element_pointers: true

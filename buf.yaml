@@ -1,0 +1,31 @@
+version: v2
+# Proto sources live beside the service they implement, under
+# internal/<service>/proto/v1. The generated Go does NOT land next to them: it
+# is each service's public contract, so buf.gen.yaml emits it out of internal/
+# into its own module at clients/<svc>/v1 — a client under internal/ is a client
+# nobody outside this repo can import.
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+  except:
+    # Proto source is co-located with each service under internal/<svc>/proto
+    # by design (see docs/FRAMEWORK.md), so the file directory intentionally
+    # does not mirror the proto package path.
+    - PACKAGE_DIRECTORY_MATCH
+    # The tenant service intentionally shares GetTenantResponse across several
+    # lookups; renaming is a contract change tracked separately, not part of
+    # the framework extraction.
+    - RPC_REQUEST_RESPONSE_UNIQUE
+    - RPC_RESPONSE_STANDARD_NAME
+    # platform.auth.v1.TokenValidator keeps its name. It is a wire contract with
+    # the PostgreSQL OAuth validator module, which dials it by full service name
+    # from pg_hba (see infra/docker-compose.yml, where that integration is
+    # currently commented out). Renaming it to satisfy a suffix convention would
+    # break that consumer silently — nothing in this repo would fail, and the
+    # breakage would surface only when someone re-enables the module.
+    - SERVICE_SUFFIX
+breaking:
+  use:
+    - FILE

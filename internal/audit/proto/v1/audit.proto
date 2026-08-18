@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package platform.audit.v1;
+
+option go_package = "platform/clients/audit/v1;auditv1";
+
+// AuditService is the built-in audit log, exposed over gRPC so any service can
+// record operator actions to one tenant-scoped, attributed timeline. Actor /
+// tenant / request-id come from the propagated call identity, not the request
+// body. meta is string-keyed for transport simplicity.
+service AuditService {
+  rpc Record(RecordRequest) returns (RecordResponse);
+  rpc List(ListRequest) returns (ListResponse);
+}
+
+message Entry {
+  string id = 1;
+  string timestamp = 2; // RFC3339
+  string actor = 3;
+  string tenant_id = 4;
+  string action = 5;
+  string target = 6;
+  string outcome = 7;
+  string request_id = 8;
+  map<string, string> meta = 9;
+}
+
+message RecordRequest {
+  string action = 1;
+  string target = 2;
+  string outcome = 3;
+  map<string, string> meta = 4;
+}
+
+message RecordResponse {}
+
+message ListRequest {
+  int32 limit = 1;
+}
+
+message ListResponse {
+  repeated Entry entries = 1;
+}

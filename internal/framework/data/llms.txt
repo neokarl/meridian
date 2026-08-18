@@ -1,0 +1,32 @@
+# github.com/neokarl/sdk-go — platform guide for AI agents (contract v0.1.0)
+
+You are generating a plugin/service for this platform. A plugin ships a ServiceManifest and optionally a gRPC service and/or a REST API. The platform validates the manifest at load; obey the enforced rules below.
+
+## Manifest (what you declare)
+
+Required: id, name, version, platformVersion
+All fields: apiBaseUrl, apis, authz, description, entry, events, grpcAddress, grpcServices, id, name, navigation, permissions, platformVersion, routes, type, version
+Full JSON Schema (also the runtime validator): GET /manifest.schema.json
+
+## Platform services you can call
+
+The services currently installed (built-in or third-party) are discovered at
+runtime from the registry catalog: GET /api/v1/services. Each built-in service
+has an ergonomic Go client — import platform/clients/user, build it over a
+connected client (client.New(ctx, platformURL)), and call user.New(c).Get(ctx, id).
+
+## Writing the code
+
+The SDK API reference is at https://pkg.go.dev/github.com/neokarl/sdk-go — start there for how to
+build a service. This document covers only what *this host* requires of it.
+
+## Rules (enforced)
+
+- [error] id, name, version and platformVersion are required on every manifest. (manifest.required-fields; enforced by registry.Service.validate + manifest.schema.json)
+- [error] platformVersion must be a caret range (e.g. ^1.0.0) that the running platform satisfies. (manifest.platformVersion.semver; enforced by registry.Service.validate)
+- [error] entry (the frontend remote) is required for ui/hybrid services; api-only services omit it. (manifest.entry.conditional; enforced by registry.Service.validate)
+- [error] when apis are declared, apiBaseUrl is required and every operation needs a unique id, an allowed HTTP method, and a path template rooted at '/'. (manifest.apis.shape; enforced by registry.validateAPIs)
+- [error] every table a service migrates must carry a tenant_id and its isolation policy; opting out requires tenancy.Unscoped, not omission. (data.tenancy.scoped; enforced by tenancy.Migrate (refuses a model that isn't tenancy.Owned) + tenancy.MustBeSound at boot)
+- [error] handlers must return []T{} (never nil) so empty collections serialize as [] not null, or a frontend .map() crashes. (json.non-nil-slices; enforced by serviceregistry convention)
+
+Full machine-readable contract: GET /api/v1/framework

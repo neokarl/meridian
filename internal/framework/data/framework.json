@@ -1,0 +1,44 @@
+{
+  "framework": "github.com/neokarl/sdk-go",
+  "version": "0.1.0",
+  "manifestSchemaRef": "manifest.schema.json",
+  "referenceUrl": "https://pkg.go.dev/github.com/neokarl/sdk-go",
+  "rules": [
+    {
+      "id": "manifest.required-fields",
+      "description": "id, name, version and platformVersion are required on every manifest.",
+      "severity": "error",
+      "enforcedBy": "registry.Service.validate + manifest.schema.json"
+    },
+    {
+      "id": "manifest.platformVersion.semver",
+      "description": "platformVersion must be a caret range (e.g. ^1.0.0) that the running platform satisfies.",
+      "severity": "error",
+      "enforcedBy": "registry.Service.validate"
+    },
+    {
+      "id": "manifest.entry.conditional",
+      "description": "entry (the frontend remote) is required for ui/hybrid services; api-only services omit it.",
+      "severity": "error",
+      "enforcedBy": "registry.Service.validate"
+    },
+    {
+      "id": "manifest.apis.shape",
+      "description": "when apis are declared, apiBaseUrl is required and every operation needs a unique id, an allowed HTTP method, and a path template rooted at '/'.",
+      "severity": "error",
+      "enforcedBy": "registry.validateAPIs"
+    },
+    {
+      "id": "data.tenancy.scoped",
+      "description": "every table a service migrates must carry a tenant_id and its isolation policy; opting out requires tenancy.Unscoped, not omission.",
+      "severity": "error",
+      "enforcedBy": "tenancy.Migrate (refuses a model that isn't tenancy.Owned) + tenancy.MustBeSound at boot"
+    },
+    {
+      "id": "json.non-nil-slices",
+      "description": "handlers must return []T{} (never nil) so empty collections serialize as [] not null, or a frontend .map() crashes.",
+      "severity": "error",
+      "enforcedBy": "serviceregistry convention"
+    }
+  ]
+}

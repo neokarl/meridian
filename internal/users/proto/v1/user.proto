@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package platform.user.v1;
+
+option go_package = "platform/clients/user/v1;userv1";
+
+// UserService is the built-in user directory, exposed over gRPC for
+// service-to-service lookups (the browser uses the platform's REST auth API).
+service UserService {
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+  rpc GetUserByUsername(GetUserByUsernameRequest) returns (GetUserByUsernameResponse);
+}
+
+message User {
+  string id = 1;
+  string username = 2;
+  string display_name = 3;
+  string email = 4;
+  repeated string roles = 5;
+  repeated string permissions = 6;
+  string tenant_id = 7;
+}
+
+message GetUserRequest {
+  string id = 1;
+}
+
+message GetUserResponse {
+  User user = 1;
+}
+
+message GetUserByUsernameRequest {
+  string username = 1;
+}
+
+message GetUserByUsernameResponse {
+  User user = 1;
+}

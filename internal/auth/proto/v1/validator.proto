@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package platform.auth.v1;
+
+option go_package = "platform/clients/auth/v1;authv1";
+
+// TokenValidator is the token-validation contract the PostgreSQL OAuth validator
+// module calls (over gRPC + mTLS) to authenticate a database connection. The
+// platform is the authority: it verifies the token (Keycloak abstracted behind
+// it) and decides whether the token may assume the requested Postgres role.
+service TokenValidator {
+  rpc Validate(ValidateRequest) returns (ValidateResponse);
+}
+
+message ValidateRequest {
+  string token = 1;   // the bearer token postgres received on the wire
+  string role = 2;    // the Postgres role the client wants to assume
+  string issuer = 3;  // issuer from pg_hba (the platform may cross-check)
+}
+
+message ValidateResponse {
+  bool authorized = 1;  // may this token log in as `role`?
+  string authn_id = 2;  // authenticated identity, recorded by postgres
+  string error = 3;     // set when the token could not be validated
+}

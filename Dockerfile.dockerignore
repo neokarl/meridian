@@ -1,0 +1,19 @@
+# Ignores for the api image. Named for the Dockerfile rather than the context
+# because the build context is the parent directory (see the Dockerfile header)
+# — BuildKit prefers <dockerfile>.dockerignore, which keeps this file beside the
+# Dockerfile and inside version control.
+#
+# Paths are relative to the build context: the directory holding both repos.
+# Exclude everything, then re-include only the two the build needs — the context
+# root has many unrelated sibling checkouts and shipping them all would be slow
+# and leak source into the daemon.
+**
+!plugin-architecture/**
+!platform/sdk/go/**
+
+# Within those, drop what the build cannot use.
+**/.git/**
+plugin-architecture/certs/**
+plugin-architecture/docs/**
+plugin-architecture/.env
+platform/sdk/go/examples/**

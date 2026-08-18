@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>platform/sdk — framework reference</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1a1d21; --muted: #616a75; --line: #e3e7eb;
+    --card: #f6f8fa; --accent: #2f6feb; --code: #0b1220; --codebg: #f0f3f6;
+    --badge: #e7efff; --badgefg: #1f52c2; --err: #b42318; --warn: #b25f00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e; --line: #21262d;
+      --card: #161b22; --accent: #589bff; --code: #e6edf3; --codebg: #0b0f14;
+      --badge: #16305e; --badgefg: #a9c9ff; --err: #ff7b72; --warn: #e3a008;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 32px 20px 96px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 8px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 40px 0 12px; padding-top: 8px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .sub { color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .links { margin-top: 10px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px; margin: 10px 0; }
+  .muted { color: var(--muted); }
+  .badge { display: inline-block; background: var(--badge); color: var(--badgefg);
+    border-radius: 20px; padding: 1px 9px; font-size: 12px; margin: 0 4px 4px 0;
+    font-family: ui-monospace, monospace; }
+  pre { background: var(--codebg); color: var(--code); border-radius: 8px; padding: 10px 12px;
+    overflow-x: auto; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 6px 0; }
+  code { font-family: ui-monospace, monospace; font-size: 13px; }
+  .method { font-family: ui-monospace, monospace; font-size: 13px; margin: 3px 0; }
+  .arrow { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  td, th { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .sev-error { color: var(--err); font-weight: 600; }
+  .sev-warning { color: var(--warn); font-weight: 600; }
+  .doc { color: var(--muted); font-size: 13.5px; margin: 2px 0 6px; }
+  .loading { color: var(--muted); padding: 40px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>platform/sdk <span class="sub" id="version"></span></h1>
+    <div class="sub">The framework contract for plugins and AI agents — generated from code.</div>
+    <div class="links">
+      <a href="/api/v1/framework">framework.json</a>
+      <a href="/manifest.schema.json">manifest.schema.json</a>
+      <a href="/llms.txt">llms.txt (for agents)</a>
+    </div>
+  </header>
+  <div id="content"><div class="loading">Loading framework descriptor…</div></div>
+</div>
+<script>
+const $ = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+const esc = s => String(s == null ? "" : s).replace(/[&<>]/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;" }[m]));
+
+async function main() {
+  const content = document.getElementById("content");
+  let fw, schema;
+  try {
+    [fw, schema] = await Promise.all([
+      fetch("/api/v1/framework").then(r => r.json()),
+      fetch("/manifest.schema.json").then(r => r.json()),
+    ]);
+  } catch (e) {
+    content.innerHTML = '<div class="loading">Failed to load descriptor: ' + esc(e.message) + "</div>";
+    return;
+  }
+  document.getElementById("version").textContent = "v" + (fw.version || "?");
+  content.innerHTML = "";
+
+  // Manifest
+  content.append($("h2", null, "Manifest"));
+  const req = new Set(schema.required || []);
+  const props = Object.keys(schema.properties || {}).sort();
+  const mcard = $("div", "card");
+  mcard.append($("div", "doc", esc(schema.description || "")));
+  const badges = $("div");
+  props.forEach(p => {
+    const t = (schema.properties[p] || {}).type || "";
+    const b = $("span", "badge", esc(p) + (t ? " : " + esc(t) : "") + (req.has(p) ? " *" : ""));
+    badges.append(b);
+  });
+  mcard.append(badges);
+  mcard.append($("div", "muted", "* required · full schema at /manifest.schema.json (also the runtime validator)"));
+  content.append(mcard);
+
+  // Live services from the registry catalog (built-in + third-party). Best
+  // effort — empty in the no-database docs preview.
+  content.append($("h2", null, "Installed services (live)"));
+  const svcWrap = $("div");
+  content.append(svcWrap);
+  try {
+    const cat = await fetch("/api/v1/services").then(r => r.ok ? r.json() : null);
+    const rows = (cat && (cat.data || cat.services || cat)) || [];
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) {
+      svcWrap.append($("div", "muted", "No services installed (or catalog unavailable in preview). Discovered at runtime from GET /api/v1/services."));
+    }
+    list.forEach(rec => {
+      const m = rec.manifest || rec;
+      const c = $("div", "card");
+      c.append($("h3", null, esc(m.id || m.name || "service")));
+      if (m.description) c.append($("div", "doc", esc(m.description)));
+      (m.apis || []).forEach(a => c.append($("div", "method", esc(a.method) + " " + esc(a.path) + "  " + esc(a.id))));
+      svcWrap.append(c);
+    });
+  } catch (e) {
+    svcWrap.append($("div", "muted", "Catalog unavailable: " + esc(e.message)));
+  }
+
+  // SDK reference. This page used to inline the whole Go API, generated here
+  // from a sibling SDK checkout. It is now generated from the SDK's own source
+  // and published on the docs site, so this host links rather than duplicates —
+  // one of them was always going to go stale, and it was this one.
+  content.append($("h2", null, "SDK reference"));
+  {
+    const c = $("div", "card");
+    const url = fw.referenceUrl || "https://pkg.go.dev/github.com/neokarl/sdk-go";
+    c.append($("div", "doc",
+      "Types, constructors and methods for every " + esc(fw.framework) +
+      " package, generated from its source."));
+    const a = document.createElement("a");
+    a.href = url;
+    a.textContent = url;
+    c.append(a);
+    content.append(c);
+  }
+
+  // Rules
+  content.append($("h2", null, "Enforced rules"));
+  const tbl = $("table");
+  tbl.innerHTML = "<tr><th>Rule</th><th>Severity</th><th>Description</th><th>Enforced by</th></tr>";
+  (fw.rules || []).forEach(r => {
+    const tr = $("tr");
+    tr.innerHTML = "<td><code>" + esc(r.id) + "</code></td>" +
+      "<td class='sev-" + esc(r.severity) + "'>" + esc(r.severity) + "</td>" +
+      "<td>" + esc(r.description) + "</td>" +
+      "<td class='muted'>" + esc(r.enforcedBy) + "</td>";
+    tbl.append(tr);
+  });
+  content.append(tbl);
+}
+main();
+</script>
+</body>
+</html>

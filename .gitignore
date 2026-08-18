@@ -1,0 +1,23 @@
+# Build output
+/api
+/migrate
+/worker
+/scheduler
+/docspreview
+/bin/
+*.test
+*.out
+coverage.*
+
+# Local PKI. certgen writes private keys here; never commit them.
+certs/
+*.pem
+*.key
+*.crt
+
+# Local config
+.env
+
+.DS_Store
+.idea/
+.vscode/
