@@ -7,9 +7,9 @@ to live here now sit in sibling repos under `platform/`:
 
 | What | Where | Notes |
 | --- | --- | --- |
-| Go SDK | `../platform/sdk/go` | module `github.com/neokarl/sdk-go`, joined in via `go.work` |
-| TypeScript SDK | `../platform/sdk/typescript` | `@neokarl/sdk`, published to GitHub Packages |
-| Shell + example plugins | `../platform/frontend` | the Module Federation host and remotes |
+| Go SDK | `../../platform/sdk/go` | module `github.com/neokarl/sdk-go`, joined in via `go.work` |
+| TypeScript SDK | `../../platform/sdk/typescript` | `@neokarl/sdk`, published to GitHub Packages |
+| Shell + example plugins | `../../platform/frontend` | the Module Federation host and remotes |
 
 Because the Go SDK is outside this directory tree, `go build ./...` does **not**
 reach it — use `go build ./... github.com/neokarl/sdk-go/...`, as the Makefile does.
@@ -18,7 +18,7 @@ When working in this repo:
 
 * Read and follow `BACKEND.md` for backend services, APIs, data, security, and
   infrastructure decisions.
-* Frontend guidance moved with the code — see `../platform/frontend/FRONTEND.md`.
+* Frontend guidance moved with the code — see `../../platform/frontend/FRONTEND.md`.
 * Read and follow `docs/FRAMEWORK.md` for the framework-vs-host boundary
   (`github.com/neokarl/sdk-go` vs `internal/`), the plugin contract surface, and the
   generated/enforced docs system. Anything a plugin or AI agent consumes lives

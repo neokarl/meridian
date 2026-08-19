@@ -2,7 +2,7 @@ go 1.26.2
 
 use (
 	.
-	../platform/sdk/go
+	../../platform/sdk/go
 	./clients/audit
 	./clients/auth
 	./clients/tenant

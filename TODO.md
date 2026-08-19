@@ -126,10 +126,10 @@ the next work.
 ## B0. Framework extraction + generated, enforced docs — DONE (see docs/FRAMEWORK.md)
 
 Phases 1–5 implemented plus a host-served `/docs` viewer, then extended: the
-framework `platform/sdk` is service-agnostic; built-in service contracts are
-per-service modules `platform/clients/{user,tenant,audit}`; and there's a Go
+framework `github.com/neokarl/sdk-go` is service-agnostic; built-in service contracts are
+per-service modules `platform/clients/{user,tenant,audit,auth}`; and there's a Go
 plugin SDK (`service.New`/`client.Connect` + `user.GetUser`-style clients).
-`docsgen` emits framework-only `framework.json` / `manifest.schema.json` /
+`tools/schemagen` emits `framework.json` / `manifest.schema.json` /
 `llms.txt`; manifests are schema-validated at register; `make check` gates drift.
 `projects/boilerplate` is the worked hybrid-plugin example. Remaining follow-ups:
 
@@ -145,7 +145,7 @@ transport and self-asserted, unverified caller identity. That's fine on a
 private network but unsafe the moment gRPC is exposed publicly (plugins/services
 may live in different clouds). Two blockers to fix before public exposure:
 
-- **Plaintext transport** — `platform/sdk/client/dialer.go` dials with
+- **Plaintext transport** — `github.com/neokarl/sdk-go/client/dialer.go` dials with
   `insecure.NewCredentials()` and the server sets no TLS. Add TLS (server certs;
   SNI matching the advertised host).
 - **Unverified identity** — `transport.extractIdentity` promotes

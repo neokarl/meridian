@@ -9,7 +9,7 @@ cd backend
 go run ./cmd/api      # boots on :8080 with in-memory stores, no external deps
 ```
 
-The frontend shell (`../platform/frontend`, its own repo) reads the manifest registry from
+The frontend shell (`../../platform/frontend`, its own repo) reads the manifest registry from
 `http://localhost:8080/api/v1/plugins/manifests` by default.
 
 ## Endpoints
@@ -76,7 +76,7 @@ shells that have since been deleted.
 ## Layout
 
 ```
-plugin-architecture/                # Go module root (module: platform)
+services/meridian/                  # Go module root (module: platform)
 ├── cmd/{api,worker,scheduler,migrate,docspreview}/  # runtime entrypoints
 ├── tools/{certgen,schemagen}/      # build-time tools, not shipped
 ├── internal/                       # everything private to the module

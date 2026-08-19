@@ -33,7 +33,7 @@ from the implementation.
 
 ## 2. The boundary: `internal/` vs the SDK
 
-| | `internal/` | `platform/sdk` |
+| | `internal/` | `github.com/neokarl/sdk-go` |
 | --- | --- | --- |
 | Audience | the host application only | plugins + integrators (the framework) |
 | Import rule | Go forbids external import | freely importable across modules |
@@ -42,10 +42,10 @@ from the implementation.
 
 Go enforces the `internal/` half for free. The framework half is what we document
 and enforce. It no longer lives in this repo at all: the Go SDK was extracted to
-`../platform/sdk/go` (the sibling `platform` repo), which makes the boundary a
+`../../platform/sdk/go` (the sibling `platform` repo), which makes the boundary a
 filesystem fact rather than a convention. Nothing framework-facing remains in
-this repo at all: the TypeScript SDK moved to `../platform/sdk/typescript` and
-the shell to `../platform/frontend`.
+this repo at all: the TypeScript SDK moved to `../../platform/sdk/typescript` and
+the shell to `../../platform/frontend`.
 
 ### The boundary is currently violated
 
@@ -64,7 +64,7 @@ the sibling `platform` repo:
 
 ```
 Code/
-├── platform/sdk/go/  (module platform/sdk)  # THE FRAMEWORK — service-agnostic, its own repo
+├── platform/sdk/go/  (module github.com/neokarl/sdk-go)  # THE FRAMEWORK — service-agnostic, its own repo
 │   ├── service/                     #   SERVE — REST builder + gRPC server (GRPCServer)
 │   ├── client/                      #   CALL — client.Connect, discovery/registry, REST invoke, gRPC dialer
 │   ├── transport/                   #   SHARED — gRPC Identity + interceptors (+ future TLS/mTLS)
@@ -72,30 +72,31 @@ Code/
 │   ├── workflow/                    #   RUN — durable jobs; engine-agnostic (imports no engine SDK)
 │   │   └── temporal/                #     the Temporal engine + the escape hatch to it
 │   ├── events/                      #   TELL — Bus (durable, Streams) + Live/SSE (ephemeral tail)
-│   ├── lock/                        #   SERIALIZE — per-key mutual exclusion across replicas
 │   ├── tenancy/                     #   ISOLATE — RLS policies, the Owned mixin, the gorm migrator/plugin/scope
-│   ├── contracts/ errors/ middleware/ logger/    # cross-cutting
-│   └── cmd/docsgen/                 #   emits framework.json, manifest.schema.json, llms.txt
-└── plugin-architecture/
-    ├── go.work                          # use . ../platform/sdk/go ./services/{user,tenant,audit}
+│   ├── observability/               #   SEE — tracing/metrics wiring
+│   ├── contracts/ errors/ middleware/            # cross-cutting
+│   └── cmd/apidoc/                  #   generates the SDK's own Go API reference
+└── services/meridian/
+    ├── go.work                          # use . ../../platform/sdk/go ./clients/{user,tenant,audit,auth}
     ├── go.mod  (module platform)        # THE HOST: cmd/ + internal/ — app-only
     ├── internal/<svc>/proto/v1/*.proto  # proto SOURCE stays co-located (authoring)
-    └── services/                        # per-service CONTRACT modules (not the framework)
+    └── clients/                         # per-service CONTRACT modules (not the framework)
         ├── user/    (module platform/clients/user)    # v1/ (generated) + wrapper: user.GetUser
         ├── tenant/  (module platform/clients/tenant)
-        └── audit/   (module platform/clients/audit)
+        ├── audit/   (module platform/clients/audit)
+        └── auth/    (module platform/clients/auth)
 ```
 
 Because the SDK module sits outside this repo's directory tree, `go build ./...`
 no longer reaches it — the Makefile and `scripts/check-framework.sh` name
-`platform/sdk/...` explicitly alongside `./...`.
+`github.com/neokarl/sdk-go/...` and `platform/clients/...` explicitly alongside `./...`.
 
 **Dependency invariant (do not violate):**
 
 ```
-plugins ──▶ platform/sdk   (framework: depends on nothing in the host, nothing service-specific)
-plugins ──▶ platform/clients/<svc>  (only the ones it calls) ──▶ platform/sdk
-host    ──▶ platform/sdk + platform/clients/<svc>/v1
+plugins ──▶ github.com/neokarl/sdk-go   (framework: depends on nothing in the host, nothing service-specific)
+plugins ──▶ platform/clients/<svc>  (only the ones it calls) ──▶ github.com/neokarl/sdk-go
+host    ──▶ github.com/neokarl/sdk-go + platform/clients/<svc>/v1
 ```
 
 The framework module imports nothing from the host **and nothing service-specific** —
@@ -105,19 +106,21 @@ contracts it actually calls.
 
 **Decisions locked:**
 
-- Framework Go module path **`platform/sdk`** at `../platform/sdk/go` (path≠dir,
+- Framework Go module path **`platform/sdk`** at `../../platform/sdk/go` (path≠dir,
   accepted — the directory is language-scoped, the module path is not; keeping
   the path stable across the extraction meant zero import churn).
-- Built-in service contracts are **per-service modules** `platform/clients/{user,tenant,audit}`
-  at `services/<svc>/` (path == dir). Each holds `v1/` (generated client) + an
+- Built-in service contracts are **per-service modules** `platform/clients/{user,tenant,audit,auth}`
+  at `clients/<svc>/` (path == dir). Each holds `v1/` (generated client) + an
   ergonomic wrapper package (`user.GetUser(ctx, id)`). Treated exactly like a
   third-party service's contract.
 - Proto **source** stays at `internal/<svc>/proto/v1/*.proto`; buf generates the
-  public client into `services/<svc>/v1` via `out: .` + `module=platform`.
-- **Dot-less module paths** (`platform`, `platform/sdk`, `platform/clients/*`)
-  aren't proxy-resolvable, so: in-repo builds rely on `go.work`; each module
-  carries a `replace` for standalone tidy; external consumers (a plugin in
-  `projects/`) declare a `replace` per module they use (replaces aren't transitive).
+  public client into `clients/<svc>/v1` via `out: .` + `module=platform`.
+- **Dot-less module paths** (`platform`, `platform/clients/*`) aren't
+  proxy-resolvable, so: in-repo builds rely on `go.work`; each module carries a
+  `replace` for standalone tidy; external consumers (a plugin in `projects/`)
+  declare a `replace` per module they use (replaces aren't transitive). The SDK
+  is the exception — `github.com/neokarl/sdk-go` is a resolvable path, but it is
+  still consumed via `replace` until it is published and tagged (see §8).
 
 ---
 
@@ -125,7 +128,7 @@ contracts it actually calls.
 
 Four sources of truth, all already present in the repo:
 
-1. **The manifest contract** — `platform/sdk/contracts` (`ServiceManifest`,
+1. **The manifest contract** — `github.com/neokarl/sdk-go/contracts` (`ServiceManifest`,
    `APISpec`, `Permissions`, `Events`, `Navigation`, `Routes`, gRPC address /
    services). This is what a plugin *declares*. `contracts/service.go` already
    states the governing philosophy: *"backend is the source of truth, the
@@ -154,7 +157,7 @@ Four sources of truth, all already present in the repo:
 
    **This is the one package that puts a third-party dependency in the core
    SDK's `go.mod`: gorm.** The alternative was a separate module, which keeps
-   `platform/sdk` pure but splits one concern across two packages and stops
+   `github.com/neokarl/sdk-go` pure but splits one concern across two packages and stops
    `auth` from binding the tenant per request. Every service already uses gorm,
    so the boundary being defended was theoretical; the seam that still matters —
    `Execer`/`Queryer` — remains, so the policy primitives work against any
@@ -179,15 +182,20 @@ naming, the `[]T{}`-not-`nil` gotcha (empty slices must serialize to `[]`, never
 Principle: **docs are a projection of generated artifacts, never hand-written
 prose that can drift.**
 
-`platform/sdk/cmd/docsgen` emits one machine-readable **framework descriptor**
-from four extractors:
+`tools/schemagen` (in this repo, run by `make gen-docs`) emits the
+machine-readable **contract artifacts** this host serves and enforces:
 
 | Source | Tool | Output |
 | --- | --- | --- |
-| `contracts.ServiceManifest` | reflection (e.g. `invopop/jsonschema`) | `manifest.schema.json` (JSON Schema) |
+| `contracts.ServiceManifest` | zero-dependency reflector in `schemagen` | `manifest.schema.json` (JSON Schema) |
 | proto | `buf build -o` descriptor set | proto/gRPC section |
-| `platform/sdk` exported Go | `go/packages` + `go/doc` | API-reference section |
 | enforcement-check registry | in-code registry of active checks | rules section |
+
+**The SDK's Go API reference is deliberately not generated here.** It is
+produced from the SDK's own source by `github.com/neokarl/sdk-go/cmd/apidoc` and
+published on the docs site: a host repo documenting a library it merely imports
+was backwards, and meant this tool had to reach into a sibling checkout to do
+its job.
 
 …aggregated into **`framework.json`**, plus a curated **`llms.txt`**
 (token-efficient "how to build a plugin here" guide for agents, linking into the
@@ -235,8 +243,9 @@ with id, description, severity) — not authored prose. If a convention matters,
 it becomes a check; if it is not a check, it does not appear as a rule. This is
 what makes "detailed and enforced" true rather than aspirational.
 
-Corollary (optional but recommended): `docsgen` fails if any exported symbol in
-`platform/sdk` lacks a doc comment — so "detailed" is mechanically enforced too.
+Corollary (optional but recommended): the SDK's own `apidoc` fails if any
+exported symbol in `github.com/neokarl/sdk-go` lacks a doc comment — so "detailed"
+is mechanically enforced too, on the side of the boundary that owns the code.
 
 ---
 
@@ -248,7 +257,8 @@ Each phase ends with a green build.
   (`module platform/sdk`) + root `go.work`; `platform/packages/…` →
   `platform/sdk/…` rewritten. Framework builds standalone.
 - **Phase 2 — repoint the protos. ✅** (later moved to `platform/clients/<svc>/v1`, see §3/§9) `go_package` →
-  `buf.gen.yaml` uses `module=platform/sdk` (not source_relative) so source stays
+  `buf.gen.yaml` uses `module=platform/sdk` (not source_relative; today
+  `module=platform`, see §3) so source stays
   in `internal/<svc>/proto/v1` while generated Go lands in `clients/<svc>/v1`.
   **Cross-module blocker (§2) resolved.**
 - **Phase 3 — public-vs-host audit. ✅** No `SDK → internal` imports; all
@@ -267,18 +277,37 @@ Each phase ends with a green build.
   MF frontend plugin, a TS TypeDoc extractor for the `@platform/*` reference, and
   an MCP server over the descriptor.
 - **Phase 7 — extract the SDK from the app repo. ✅** `packages/` (Go) moved to
-  `../platform/sdk/go`, alongside the future `sdk/python`. The module path
+  `../../platform/sdk/go`, alongside the future `sdk/python`. The module path
   `platform/sdk` was deliberately kept, so no import changed. `go.work` uses
-  `../platform/sdk/go` and each `services/*/go.mod` replaces to
-  `../../../platform/sdk/go`.
+  `../../platform/sdk/go` and each `clients/*/go.mod` replaces to
+  `../../../../platform/sdk/go`.
 - **Phase 8 — the rest of the split. ✅** The TypeScript SDK moved to
-  `../platform/sdk/typescript` (`@neokarl/sdk`) and the shell to
-  `../platform/frontend`; `services/` became `clients/`, saying what those
+  `../../platform/sdk/typescript` (`@neokarl/sdk`) and the shell to
+  `../../platform/frontend`; `services/` became `clients/`, saying what those
   modules are; the SDK's Go API reference is now generated from the SDK's own
   source by `github.com/neokarl/sdk-go/cmd/apidoc` and published on the docs site,
   leaving `tools/schemagen` here to generate only the manifest schema this host
   actually enforces.
-  **Known break:** the Dockerfile's `COPY . .` no longer sees the SDK — see §8.
+  **Known break at the time:** the Dockerfile's `COPY . .` no longer saw the
+  SDK — resolved in Phase 9.
+- **Phase 9 — the module rename + the repo move. ✅** Two changes that
+  invalidated every relative path and every module reference written above:
+  - The framework module path changed from `platform/sdk` to **`github.com/neokarl/sdk-go`**.
+    The dot-less path was never proxy-resolvable; the new one is, which is what
+    makes publishing (§8) possible at all. Phase 7's "the module path was
+    deliberately kept, so no import changed" no longer holds — imports were
+    rewritten. `platform` (this host) and `platform/clients/*` stay dot-less.
+  - This repo was renamed `plugin-architecture` → **`meridian`** and moved one
+    level deeper, to `services/meridian`, alongside its sibling plugins. Every
+    `../platform/...` became `../../platform/...`; `clients/*/go.mod` replaces
+    went to `../../../../platform/sdk/go`.
+  - The Phase 8 container break is fixed: `Dockerfile` now builds from `~/Code`
+    as context and reproduces the sibling layout inside the image (`COPY
+    platform/sdk/go/` + `COPY services/meridian/`), with `WORKDIR
+    /src/services/meridian` keeping go.work's relative path correct. Ignores
+    live in `Dockerfile.dockerignore` because the context root belongs to no
+    repository.
+
 
 ### Notes from implementation
 
@@ -289,7 +318,7 @@ Each phase ends with a green build.
   emits its fields, the registry's semantic `validate` (empty-string, semver,
   conditional entry, api shape) is what catches empty values; the JSON Schema
   enforces types/enums and validates raw external JSON / editor tooling.
-- `go.work` resolves `platform/sdk` locally; the root `go.mod` carries no
+- `go.work` resolves `github.com/neokarl/sdk-go` locally; the root `go.mod` carries no
   `require` for it. Publishing the framework for out-of-workspace plugin
   modules (a real version + tag, or a `replace`) is a later step.
 
@@ -300,16 +329,15 @@ Each phase ends with a green build.
 - **Resolved:** framework-vs-host split — all Go packages that were under
   `packages/` are framework (Phase 3), and they now live outside this repo
   entirely (Phase 7). `middleware`/`logger` kept framework. JSON Schema is
-  generated by a zero-dependency reflector in `docsgen` (no external lib);
+  generated by a zero-dependency reflector in `tools/schemagen` (no external lib);
   runtime validation uses `santhosh-tekuri/jsonschema/v6` in the host.
-- **Container build is broken by the SDK extraction.** `Dockerfile` copies only
-  this repo (`COPY . .`) and builds `./cmd/api`, which imports `platform/sdk`.
-  Either widen the build context to the parent directory (copying both repos) or
-  publish the SDK — the same decision as "Publishing" below.
+- **Resolved:** the container build, broken by the SDK extraction, was fixed in
+  Phase 9 by widening the build context (see the `Dockerfile` header). Publishing
+  the SDK — the other half of that decision — is still open, below.
 - **Framework version** lives in `contracts.Version` (`0.1.0`); how it relates to
   the running-platform version checked by `platformVersion` is still to be
   formalized.
-- **Publishing** `platform/sdk` for out-of-workspace plugin modules (version/tag
+- **Publishing** `github.com/neokarl/sdk-go` for out-of-workspace plugin modules (version/tag
   or documented `replace`).
 - **`buf breaking`** baseline (an image to diff against) — the check runs `buf
   lint` today but not breaking-change detection.
@@ -322,7 +350,7 @@ Each phase ends with a green build.
 The framework provides an ergonomic Go SDK so a plugin backend is "declare a
 manifest, register APIs, Run" — no echo, no manual dialer.
 
-**Serve — `platform/sdk/service`:**
+**Serve — `github.com/neokarl/sdk-go/service`:**
 
 ```go
 svc := service.New(manifest)                      // manifest is a Go value (source of truth)
@@ -338,7 +366,7 @@ svc.Run(":8090")                                   // echo (hidden), middleware,
 - **Anti-drift:** each `GET/POST/...` both wires the handler and adds the
   operation to the served manifest's `apis`, so contract and code can't diverge.
 
-**Call — `platform/sdk/platform` + `platform/clients/<svc>`:**
+**Call — `github.com/neokarl/sdk-go/client` + `platform/clients/<svc>`:**
 
 ```go
 client.Connect(platformURL)        // once, at startup (explicit — no ambient magic)

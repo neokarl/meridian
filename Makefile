@@ -5,7 +5,7 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@latest
 
 # Every module in the workspace that `go build ./...` does NOT reach:
-#   - the SDK lives outside this repo (../platform/sdk/go, wired in via go.work)
+#   - the SDK lives outside this repo (../../platform/sdk/go, wired in via go.work)
 #   - clients/* are nested modules, and ./... never descends into those
 #
 # That second one is not pedantry. The client wrappers once sat broken against a

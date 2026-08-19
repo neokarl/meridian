@@ -20,4 +20,4 @@ require (
 // module in the sibling platform repo. In this repo the workspace (go.work)
 // overrides this; the replace is for standalone tidy and external consumers.
 // Remove it once a version is tagged and the vanity path resolves.
-replace github.com/neokarl/sdk-go => ../../../platform/sdk/go
+replace github.com/neokarl/sdk-go => ../../../../platform/sdk/go

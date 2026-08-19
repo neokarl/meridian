@@ -1,5 +1,5 @@
 # Ignores for the api image. Named for the Dockerfile rather than the context
-# because the build context is the parent directory (see the Dockerfile header)
+# because the build context is two directories up (see the Dockerfile header)
 # — BuildKit prefers <dockerfile>.dockerignore, which keeps this file beside the
 # Dockerfile and inside version control.
 #
@@ -8,12 +8,12 @@
 # root has many unrelated sibling checkouts and shipping them all would be slow
 # and leak source into the daemon.
 **
-!plugin-architecture/**
+!services/meridian/**
 !platform/sdk/go/**
 
 # Within those, drop what the build cannot use.
 **/.git/**
-plugin-architecture/certs/**
-plugin-architecture/docs/**
-plugin-architecture/.env
+services/meridian/certs/**
+services/meridian/docs/**
+services/meridian/.env
 platform/sdk/go/examples/**
